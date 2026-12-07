@@ -1,0 +1,2 @@
+Model,Selected hyperparameters,Features used,Accuracy mean,ROC AUC mean,F1 (phishing) mean,Accuracy SD,ROC AUC SD,F1 (phishing) SD,Recall @ 5% FPR mean,TN,FP,FN,TP
+Neural network (PyTorch MLP),"hidden=(128, 64), dropout=0.3, lr=0.003, weight_decay=0.001, k=all",81,0.9603020507194447,0.9900416268014067,0.9603534168311267,0.005623414970415325,0.0017889840580770807,0.0056145759937663514,0.9660986954598176,4385,187,176,4396
