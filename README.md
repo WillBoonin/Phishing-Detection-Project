@@ -1,70 +1,95 @@
-# Phishing Website Detection: PyTorch Neural Network (Student 3)
+# Phishing Website Detection with a PyTorch Neural Network
 
-DS 4021 Machine Learning, Final Project, Individual Component
+A feed-forward neural network, built in **PyTorch**, that classifies websites as phishing or legitimate from **87 URL, page-content and domain features**, trained on **11,430 real websites**. It was tuned over 96 hyperparameter settings with 5-fold cross-validation.
 
-**Student:** Will Boonin (Student 3)
-**Group:** Griff Berry (Student 1), Huda Mohmand (Student 2), Will Boonin (Student 3)
-**Assigned model:** one feed-forward neural network (multilayer perceptron) implemented, trained and used for prediction in **PyTorch**
-**Group repository:** https://github.com/GriffBerry/phishing-detection-ds4021 (the same notebook is in its `NOTEBOOKS/` folder)
+**Results (5-fold CV):** **96.0% accuracy**, **0.99 ROC AUC**, **0.96 F1**. At a 5% false-positive rate it catches **96.6% of phishing sites**.
 
-## Research question (group)
+**Tech:** Python, PyTorch, scikit-learn, pandas, NumPy, matplotlib
 
-Using all 87 features, with a feature selection step built into each model's pipeline, which classifier (penalized logistic regression, support vector machine, random forest, gradient boosting or neural network) most accurately detects phishing websites, and what features do they select?
+![Confusion matrix and ROC curve](OUTPUT/student3_confusion_matrix_roc.png)
 
-This repository holds my part: the neural network.
+## Approach
 
-## How to run
+**Pipeline, refit inside every cross-validation fold so no information leaks from the validation data:**
+`VarianceThreshold` → `SelectKBest(f_classif, k)` → `StandardScaler` → neural network
 
-```bash
-git clone https://github.com/WillBoonin/MachineLearningFinal.git
-cd MachineLearningFinal
-pip install -r requirements.txt
-jupyter notebook NOTEBOOKS/Student3_NeuralNet_Boonin.ipynb   # then Run All
-```
+**Network:** `[Linear → ReLU → Dropout] × n_layers → Linear` producing one logit, trained with `BCEWithLogitsLoss` and the `AdamW` optimizer in mini-batches of 128. Training uses **early stopping** (patience 15) on an inner 10% validation split, and the best weights are restored.
 
-The notebook finds `Data/phishing_train.csv` automatically (if it is opened on its own, e.g. in Google Colab, it downloads the same file from the group repository). A full run takes about 15–30 minutes on a laptop CPU, most of it in the hyperparameter search (96 settings × 5 folds). All random seeds are fixed (`42`), so results are reproducible.
+**Hyperparameter search (96 combinations × 5 folds):**
 
-## Folder map
+| Hyperparameter | Values tried |
+|---|---|
+| Features kept (k) | 20, 40, 60, all |
+| Hidden layers | (64), (128, 64), (256, 128, 64) |
+| Dropout | 0, 0.3 |
+| Learning rate | 0.001, 0.003 |
+| Weight decay | 0, 0.001 |
 
-```
-MachineLearningFinal/
-├── README.md
-├── requirements.txt
-├── make_split.py                          # recreates the group's 80/20 split from the original data
-├── Data/
-│   ├── phishing_train.csv                 # 80% training set: the only data used in the notebook
-│   └── phishing_reporting.csv             # 20% reporting set: NOT used (kept for the group's final evaluation)
-├── NOTEBOOKS/
-│   └── Student3_NeuralNet_Boonin.ipynb    # my notebook (submitted to Canvas)
-└── OUTPUT/
-    ├── student3_*.png / *.csv             # figures and tables saved by my notebook
-    ├── student1_cv_summary.csv            # teammates' CV results, copied from the group repo,
-    └── student2_best_models.csv           #   used only for the comparison table in Section 8
-```
+**Selected model:** hidden layers (128, 64), dropout 0.3, learning rate 0.003, weight decay 0.001, all 81 usable features. Keeping every feature worked better than selecting fewer.
 
-## Methods in brief
-
-- **Data:** `Data/phishing_train.csv` (9,144 websites, 87 features, balanced classes); `url` dropped; `status` → phishing = 1.
-- **Cross-validation:** 5-fold `StratifiedKFold(shuffle=True, random_state=42)`, the same folds as the rest of the group.
-- **Preprocessing inside every fold (no leakage):** `VarianceThreshold` → `SelectKBest(f_classif, k)` → `StandardScaler`, fitted on the training part of each fold only.
-- **Network (PyTorch):** `[Linear → ReLU → Dropout] × layers → Linear` (one logit), `BCEWithLogitsLoss`, `AdamW`, mini-batches of 128, early stopping (patience 15) on an inner 10% split of each training fold, best weights restored.
-- **Tuned by grid search (96 combinations):** k ∈ {20, 40, 60, all}, hidden layers ∈ {(64), (128, 64), (256, 128, 64)}, dropout ∈ {0, 0.3}, learning rate ∈ {0.001, 0.003}, weight decay ∈ {0, 0.001}. Selected by highest mean CV accuracy.
-- **Metrics:** accuracy (main), ROC AUC, F1, precision, recall, recall at 5% false-positive rate, confusion matrix, ROC curve; permutation importance for feature use.
+![Effect of each hyperparameter](OUTPUT/student3_hyperparameter_effects.png)
 
 ## Results
 
-Selected network: hidden layers (128, 64), dropout 0.3, learning rate 0.003, weight decay 0.001, all 81 usable features.
+| Metric (mean ± SD over 5 folds) | Value |
+|---|---|
+| Accuracy | 0.960 ± 0.006 |
+| ROC AUC | 0.990 ± 0.002 |
+| F1 (phishing) | 0.960 ± 0.006 |
+| Recall at 5% false-positive rate | 0.966 |
 
-| Model (same 5 CV folds) | Student | CV accuracy | ROC AUC | F1 |
-|---|---|---|---|---|
-| Gradient boosting | 2 | 0.9677 ± 0.0052 | 0.9939 | 0.9677 |
-| Random forest | 2 | 0.9649 ± 0.0061 | 0.9931 | 0.9648 |
-| SVM | 1 | 0.9604 ± 0.0074 | 0.9912 | 0.9603 |
-| **Neural network (PyTorch)** | **3** | **0.9603 ± 0.0056** | **0.9900** | **0.9604** |
-| Logistic regression | 1 | 0.9478 ± 0.0079 | 0.9861 | 0.9477 |
+**Most important features** (permutation importance): `page_rank`, `google_index`, `nb_www`, `phish_hints` and `nb_hyphens`. Signals from external services (search-engine indexing and page rank) matter most, followed by the structure of the URL.
 
-The network catches about 96.6% of phishing sites at a 5% false-positive rate. Its most important features (permutation importance) are `page_rank`, `google_index`, `nb_www`, `phish_hints` and `nb_hyphens`. Keeping all features worked better than selecting fewer.
+![Permutation importance](OUTPUT/student3_permutation_importance.png)
 
-## Data source
+### Benchmark against other models
 
-A. Hannousse and S. Yahiouche, *Web page phishing detection*, Mendeley Data, v3 (2021), doi: [10.17632/c2gw7fy2j4.3](https://doi.org/10.17632/c2gw7fy2j4.3), file `dataset_B_05_2020.csv` (collected May 2020). The split was created by the group with `make_split.py` (stratified 80/20, `random_state=42`).
+This project was part of a three-person team study comparing five classifiers on the same cross-validation folds. I built the neural network. Teammates built the other models.
+
+| Model | CV accuracy | ROC AUC |
+|---|---|---|
+| Gradient boosting | 0.968 | 0.994 |
+| Random forest | 0.965 | 0.993 |
+| SVM | 0.960 | 0.991 |
+| **Neural network (this repo)** | **0.960** | **0.990** |
+| Logistic regression | 0.948 | 0.986 |
+
+On this tabular data, tree ensembles came out slightly ahead, and the neural network matched the SVM. That's a common result for structured features, and the notebook discusses it.
+
+## Data
+
+A. Hannousse and S. Yahiouche, *Web page phishing detection*, Mendeley Data, v3 (2021), doi: [10.17632/c2gw7fy2j4.3](https://doi.org/10.17632/c2gw7fy2j4.3). The data has 11,430 websites, split evenly between phishing and legitimate, collected in May 2020.
+
+- **URL features (56):** length, counts of special characters, suspicious words, and so on
+- **Page-content features (24):** hyperlinks, forms, external resources, and so on
+- **External-service features (7):** WHOIS registration, domain age, web traffic, DNS record, Google index, page rank
+
+The data is split 80/20 with stratification (`random_state=42`). All tuning and cross-validation use only the 80% training set, and the 20% reporting set is held out. To recreate the split, run `python make_split.py`.
+
+## Run it
+
+```bash
+git clone https://github.com/WillBoonin/phishing-website-detection.git
+cd phishing-website-detection
+pip install -r requirements.txt
+jupyter notebook NOTEBOOKS/phishing_neural_network.ipynb   # then Run All
+```
+
+A full run takes about 15–30 minutes on a laptop CPU, mostly for the hyperparameter search. All random seeds are fixed at 42, so the results are reproducible.
+
+## Project structure
+
+```
+phishing-website-detection/
+├── README.md
+├── requirements.txt
+├── make_split.py                      # recreates the stratified 80/20 split
+├── Data/
+│   ├── phishing_train.csv             # 80% training set (used for all modeling)
+│   └── phishing_reporting.csv         # 20% held-out set
+├── NOTEBOOKS/
+│   └── phishing_neural_network.ipynb  # full analysis: pipeline, network, tuning, results
+└── OUTPUT/                            # figures and tables saved by the notebook
+```
+
+*Built for DS 4021 (Machine Learning) at the University of Virginia. Team repository: [GriffBerry/phishing-detection-ds4021](https://github.com/GriffBerry/phishing-detection-ds4021).*
