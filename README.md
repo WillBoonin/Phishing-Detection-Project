@@ -69,8 +69,8 @@ The data is split 80/20 with stratification (`random_state=42`). All tuning and 
 ## Run it
 
 ```bash
-git clone https://github.com/WillBoonin/phishing-website-detection.git
-cd phishing-website-detection
+git clone https://github.com/WillBoonin/Phishing-Detection-Project.git
+cd Phishing-Detection-Project
 pip install -r requirements.txt
 jupyter notebook NOTEBOOKS/phishing_neural_network.ipynb   # then Run All
 ```
@@ -80,7 +80,7 @@ A full run takes about 15–30 minutes on a laptop CPU, mostly for the hyperpara
 ## Project structure
 
 ```
-phishing-website-detection/
+Phishing-Detection-Project/
 ├── README.md
 ├── requirements.txt
 ├── make_split.py                      # recreates the stratified 80/20 split
